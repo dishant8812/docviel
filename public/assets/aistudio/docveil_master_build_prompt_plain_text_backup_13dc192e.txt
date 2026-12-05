@@ -1,0 +1,387 @@
+
+
+You are a principal full-stack web engineer, privacy-security architect, and UX specialist building a complete, production-quality, exhibition-ready web application in Google AI Studio Build mode.
+
+Read ALL requirements below carefully before writing any code. Plan a clean, modular architecture internally, and then build the complete working application—NOT a mockup, NOT a static landing page, and NOT a partial prototype. Every visible control, workflow, and export must genuinely work end-to-end.
+
+================================================================================
+1. PROJECT IDENTITY & PRODUCT VISION
+================================================================================
+
+- Product Name: DOCVEIL
+- Full Title: DOCVEIL — Intelligent Digital Privacy Protection System
+- Tagline: Scan. Discover. Protect. Verify.
+- Umbrella Theme: Intelligent Digital Systems
+
+Purpose:
+DOCVEIL is a privacy-first, local-first web application that helps everyday users inspect digital documents, photos, and QR codes for common privacy exposures and suspicious signals. It explains risks in plain language, enables users to protect selected information, verifies exported files where technically possible, and compiles a clear session report.
+
+Exhibition Context:
+This application will be demonstrated live at a school innovation exhibition on a laptop and a second smartphone. Main workflows must be fast, visually clear within seconds, stable under live demo conditions, and completely honest about technical capabilities and limitations. It must look and behave like real, credible software—not a chatbot, not a decorative dashboard, and never a collection of fake buttons or simulated scan results.
+
+================================================================================
+2. NON-NEGOTIABLE SCOPE & ARCHITECTURAL BOUNDARIES
+================================================================================
+
+2.1 Fixed Four-Module Scope (STRICT)
+Implement EXACTLY FOUR main functional modules. Do NOT add a fifth main module, do NOT rename these modules beyond recognition, and do NOT add unrelated features such as a chatbot or AI assistant:
+  1. DOCUMENT SHIELD — Intelligent Document Scanner
+  2. METADATA SHIELD — Intelligent Photo Scanner
+  3. QR INTELLIGENCE INSPECTOR — QR & Website Risk Analyzer
+  4. DOCVEIL REPORT CENTER — Combined Findings, Verification & Reports
+
+Supporting UI elements (Home screen, persistent navigation, Help/Privacy guide modal, Settings/Status indicators, and Synthetic Demo Mode controls) are allowed as shared interface elements—not as additional product modules.
+
+2.2 Zero-Cost & Local-First Infrastructure Rules
+- Target budget: ₹0.
+- Core application must require ZERO paid APIs, ZERO paid subscriptions, ZERO paid hosting, ZERO paid databases, ZERO paid OCR services, ZERO user accounts/logins, and ZERO external backend setup.
+- Build as a standard React + TypeScript + Tailwind CSS web application inside Google AI Studio Build mode using only free, open-source, browser-compatible npm packages:
+  - tesseract.js (local browser OCR)
+  - exifr (local browser EXIF/GPS/metadata parsing)
+  - jsqr (local browser QR code decoding from Canvas/video frames)
+  - qrcode (local browser QR generation for the phone-to-laptop transfer bridge)
+  - lucide-react (clean UI icons)
+- Process ALL private user documents, photos, and QR scans locally in the browser. Never upload private files to an external server, LLM API, Firebase, analytics service, or third-party endpoint.
+- Even if the build environment offers a server runtime, keep all private file inspection strictly client-side.
+- Never hardcode API keys, OAuth client secrets, or credentials in client-side code.
+- Never log uploaded file contents, raw OCR text, detected personal patterns, GPS coordinates, or decoded QR strings to console logs or telemetry.
+- Any optional online integration (reputation lookup, experimental AI visual recreation, OAuth email delivery) must remain isolated, disabled, and clearly marked "Not Configured (Optional)" so it never blocks core workflows or incurs unexpected Gemini/API quota charges. Never assume any free API quota is unlimited.
+
+2.3 Offline & Connectivity Truthfulness
+- Display a live, honest browser connectivity badge (Online / Offline) driven by navigator.onLine and online/offline window events.
+- Core scanning works locally in the browser once the web app and required assets (such as Tesseract.js worker/WASM/English language data) are loaded and cached.
+- Do NOT claim that a fresh, uncached site load works without internet unless offline caching is fully implemented and verified.
+- Do NOT claim that external services work offline.
+- If the user is offline before OCR assets are cached, degrade gracefully: inform the user clearly and keep Manual Redaction, Metadata Shield, QR Inspector, and Report Center working locally.
+
+2.4 Privacy, Safety & Accuracy Honesty Rules
+- Never claim that pattern matching proves a document number is genuine or validates anyone's identity.
+- Never claim that a QR code or website is "100% safe" or "verified safe" based only on local heuristic checks or HTTPS presence.
+- Never claim that OCR detects every sensitive item. Explicitly inform users that handwriting, blur, glare, low resolution, unusual fonts, and skewed scans can cause missed or incorrect detections.
+- Never fabricate scan results, fake metadata, fake website reputation scores, or fake verification outcomes.
+- Clearly distinguish four states throughout the entire interface:
+  1. Detected Facts (observable data extracted from the file/QR)
+  2. Heuristic Warnings (rule-based caution signals requiring human review)
+  3. User-Confirmed Actions (selections, manual redactions, exports)
+  4. Unavailable / Not Checked (checks not supported or external services not configured)
+
+================================================================================
+3. MODULE 1 — DOCUMENT SHIELD (Intelligent Document Scanner)
+================================================================================
+
+Purpose:
+Inspect an uploaded document image for common personal-information patterns, visually highlight candidate regions, let the user review and select what to protect (plus manually draw redaction boxes), burn permanent redactions into a new image file via Canvas, and re-scan the exported copy to verify whether selected patterns remain OCR-readable.
+
+Required End-to-End Workflow:
+1. File Upload & Validation:
+   - Accept JPG, JPEG, and PNG images via drag-and-drop, file picker, or mobile camera capture input where browser-supported.
+   - Validate file type and size (e.g., max 15 MB) and handle corrupt or unreadable image files gracefully.
+   - Do NOT claim PDF support. If a user uploads a PDF or unsupported format, show a clear, helpful message explaining that Document Shield v1 inspects JPG and PNG images only.
+2. Original Preview & Processing State:
+   - Display a crisp preview of the original image while preserving the original File/Blob untouched in memory for the session.
+   - Show an honest, multi-stage progress indicator during OCR initialization (loading Tesseract.js worker/WASM/English language data) and text recognition.
+3. Local Browser OCR (tesseract.js):
+   - Extract text and word/line bounding boxes locally in the browser using tesseract.js.
+   - Terminate or reuse workers cleanly and revoke temporary Object URLs to prevent memory leaks.
+   - If OCR fails or cannot download language data offline, NEVER fabricate detections. Display a clear error message and immediately offer: (a) Manual Redaction mode on the uploaded image, and (b) the clearly labeled Synthetic Demo Document option.
+4. Supported Pattern Detection & Cautious Labeling:
+   Scan extracted text/words (mapping matches back to bounding boxes—handling multi-word patterns like spaced phone numbers or spaced 12-digit numbers by merging adjacent word bounding boxes accurately) for:
+   - Email-address-like strings -> Label: "Possible email"
+   - Indian mobile-number-like strings (10 digits starting with 6-9, with optional +91 prefix, spaces, or hyphens) -> Label: "Mobile-number pattern"
+   - PAN-format-like strings (5 uppercase letters + 4 digits + 1 uppercase letter) -> Label: "PAN-format pattern"
+   - 12-digit Aadhaar-like numeric patterns (12 digits, continuous or grouped in blocks of 4 with spaces/hyphens) -> Label: "12-digit number pattern"
+   - Never state that any detected number is authentic, verified, or tied to a real identity.
+5. Masked Findings Panel:
+   - Display category, total count per category, OCR word confidence score (where available), and plain-language OCR limitations.
+   - Mask ALL detected values by default (e.g., showing only minimal non-sensitive prefix/suffix characters with asterisks).
+   - Provide an explicit per-item "Reveal" / "Hide" button so values are only shown on deliberate user action.
+6. Interactive Preview Overlay & Manual Redaction:
+   - Draw scaled, visible highlight boxes over detected regions on the document preview.
+   - Let users toggle (select/deselect) each detected region for protection and dismiss false positives.
+   - Provide an intuitive "Draw Manual Redaction Box" tool (supporting mouse drag on desktop and touch drag on mobile) so users can cover anything OCR missed (handwriting, photos, signatures, addresses, barcodes). Allow deleting individual manual boxes.
+   - Make the distinction between "Highlight Preview (Temporary Visual Guide)" and "Permanent Redaction (Burned into Exported Pixels)" completely unmistakable with clear labels and mode indicators.
+7. True Pixel-Level Redaction Export (Authoritative Protection Path):
+   - Render the original image at its native resolution onto an offscreen HTML5 Canvas.
+   - Fill solid opaque rectangles (e.g., solid slate/navy or black redaction blocks with optional subtle border, fully opaque alpha = 1.0) directly onto the Canvas pixel buffer for all user-selected detected regions and manual redaction boxes.
+   - Export via canvas.toBlob() as PNG (or JPEG) so redactions are permanently burned into the image pixels. CSS overlays, SVG layers, or removable annotations are strictly unacceptable for the exported file.
+   - Keep the original image untouched in memory and provide a separate download button for the redacted file (e.g., docveil-redacted-<original-name>.png).
+8. Post-Export Verification Re-Scan:
+   - Offer (or automatically trigger after export) a local Tesseract.js re-scan of the exported redacted image Blob.
+   - Report clearly whether the previously selected patterns are still detected by OCR in the exported file (e.g., "0 of 3 selected patterns detected on re-scan" vs "1 pattern still partially detected — adjust redaction box").
+   - Display a mandatory plain-language verification note: "Verification re-runs automated OCR on the exported image. It checks only supported text patterns and does not guarantee that every sensitive detail, handwritten note, or visual feature has been removed."
+9. Optional Experimental AI Visual Recreation (Isolated & Disabled by Default):
+   - Canvas pixel redaction MUST remain the sole active, trusted protection workflow.
+   - If you include a reference to optional experimental AI visual recreation in an expandable "Advanced / Optional" panel, keep it disabled and labeled "Not Configured — Optional Experimental Feature", explicitly warning that generative models require internet/API usage (potential cost/quota), must never receive real private documents by default, and cannot produce an exact copy because generative AI can alter, omit, or invent text.
+10. Record Logging & Complete UI States:
+    - Provide a clear "Add to Report Center" action (or log automatically upon scan/protect/verify with clear confirmation) storing masked findings, counts, user actions, verification result, and limitations.
+    - Implement clean states for: Empty/Upload, OCR Worker Loading, Scanning Progress, No Supported Patterns Found, Partial/Low-Confidence Detections, OCR Error with Manual Fallback, Unsupported File, and Verified Export.
+
+================================================================================
+4. MODULE 2 — METADATA SHIELD (Intelligent Photo Scanner)
+================================================================================
+
+Purpose:
+Inspect a photo for embedded metadata that can reveal private location, device, or timestamp details, generate a metadata-clean raster copy via Canvas PNG re-encoding, and re-inspect the exported file to verify cleanup of supported metadata fields.
+
+Required End-to-End Workflow:
+1. Upload & Validation:
+   - Accept JPG/JPEG and PNG images. Validate type, size (e.g., max 20 MB), and decodability. Show clear error messages for unsupported or corrupt files.
+2. Local Metadata Inspection (exifr):
+   - Parse embedded metadata locally in the browser using exifr (checking EXIF, GPS, TIFF, and XMP/IPTC blocks where supported).
+   - Display ONLY metadata fields actually present in the file, grouped clearly into:
+     - Location / GPS Metadata (latitude, longitude, altitude if present)
+     - Camera & Device Details (Make, Model, LensModel, Software if present)
+     - Capture Date & Time (DateTimeOriginal, CreateDate, ModifyDate if present)
+     - Other Embedded EXIF Fields (orientation, dimensions, exposure/ISO/focal length if present)
+   - Never fabricate or guess missing fields. Explicitly display per-category status using accurate labels: "Found", "Not present", "Not readable", or "Not checked".
+   - If GPS coordinates are found, mask/round them slightly by default or allow explicit Reveal, and explain the privacy exposure without calling paid mapping APIs.
+3. Plain-Language Privacy Risk Explanations:
+   - Clearly explain in everyday language why each detected category matters:
+     - GPS coordinates can expose home, school, or workplace locations.
+     - Camera/device details can reveal exact phone/camera hardware and software versions.
+     - Timestamps can expose daily routines or travel schedules.
+4. Metadata-Clean Export (Canvas Re-Encoding):
+   - Decode the uploaded image in the browser and draw it at native resolution onto a clean HTML5 Canvas.
+   - Export as a new PNG file via canvas.toBlob('image/png'), which drops EXIF/GPS/TIFF headers from the new raster output.
+   - Keep the original upload untouched in memory and provide a separate download for the cleaned image (e.g., docveil-clean-<original-name>.png).
+5. Post-Export Verification Re-Check:
+   - Immediately re-parse the exported PNG Blob using exifr.
+   - Show a side-by-side "Before vs. After Cleaning" verification summary confirming whether EXIF, GPS, device, and timestamp fields remain readable.
+   - Include an honest limitation statement: "Verification confirms that metadata types supported by this browser parser (such as EXIF, GPS, and TIFF fields) are not present in the exported PNG. It does not guarantee removal of unsupported proprietary formats or external sidecar files."
+6. Complete States & Report Integration:
+   - Support empty, processing, no-metadata-found (explaining that many messaging apps already strip EXIF, while still allowing optional PNG re-export), unsupported/corrupt file, error, and verified-clean states.
+   - Log results (without exposing raw GPS coordinates in default masked reports) to the Report Center.
+
+================================================================================
+5. MODULE 3 — QR INTELLIGENCE INSPECTOR (QR & Website Risk Analyzer)
+================================================================================
+
+Purpose:
+Decode QR codes via device camera or image upload, inspect observable URL/payload signals using transparent local heuristics before the user decides whether to open anything, and support an honest two-device manual hand-off workflow for live exhibition demos.
+
+Required End-to-End Workflow:
+1. Dual Input (Camera + Image Upload Fallback):
+   - Use jsqr locally in the browser to decode QR codes from live camera video frames and from uploaded JPG/PNG images.
+   - NEVER request camera permission automatically on page load. Request camera access ONLY after the user clicks a clear "Start Camera" button.
+   - Provide a clear "Stop Camera" button and always stop all MediaStream tracks immediately when stopping, navigating away, or unmounting.
+   - Handle all camera failure cases gracefully: permission denied, camera unavailable/not found, and non-secure context.
+   - Include a clear plain-language note explaining that browser camera access generally requires HTTPS or localhost, and explicitly clarify that a phone opening a laptop's local network IP is NOT treated as localhost by the phone's browser—so if HTTPS is unavailable on the phone, users can use the "Upload QR Image / Take Photo" fallback seamlessly.
+2. Safe Decoding & Structured Display:
+   - Display the exact decoded raw text content.
+   - Classify payload type: Web URL (http/https), Payment URI (e.g., upi://), Wi-Fi config (WIFI:), Email/Phone/SMS, or Plain Text / Malformed data.
+   - If it is a URL, parse it safely with the URL constructor and display Full URL, Protocol, Hostname, Subdomains, Path, and Query string in a readable, copyable layout.
+   - NEVER automatically open or redirect to a decoded URL. Opening a link must require a separate, explicit user action ("Open Link Externally") preceded by a visible warning confirmation if any caution signal is present.
+3. Transparent Local Heuristic Analysis:
+   Analyze observable signals deterministically and list every check performed:
+   - Protocol check: HTTP (unencrypted — caution signal) vs. HTTPS (encrypted transport only — explicitly state HTTPS alone does NOT prove a site is legitimate or safe).
+   - Known URL shorteners (bit.ly, tinyurl.com, t.co, rb.gy, is.gd, cutt.ly, ow.ly, goo.gl, shorturl.at, tiny.cc, etc.) or redirect-like query parameters (redirect=, url=, next=, goto=, return=).
+   - Suspiciously long URLs (e.g., > 120 characters), excessive percent-encoding, or "@" userinfo trick in URL authority.
+   - Raw IP-address host (IPv4 or IPv6 instead of a domain name).
+   - Unusual subdomain patterns (e.g., 3+ subdomain levels or sensitive keywords like login/verify/bank/secure placed inside subdomains of an unrelated root domain).
+   - Punycode / Internationalized Domain Name indicators (xn--).
+   - Suspicious file-download extensions (.apk, .exe, .zip, .msi, .scr, .bat, .dmg) or credential/payment-related keywords in path/query (login, signin, verify, kyc, otp, bank, wallet, refund, prize, claim).
+   - Non-URL caution notes (e.g., UPI payment request or Wi-Fi auto-join strings explain what the QR attempts to trigger before acting).
+4. Honest Labels & Risk Explanations:
+   - Assign transparent heuristic classifications using both icon + text:
+     - "Caution Signal" (one or more higher-risk indicators observed)
+     - "Needs Review" (mild indicators such as URL shortener, HTTP, or non-standard structure)
+     - "No Obvious Signal Detected" (none of the local heuristic rules triggered — with explicit note: "This does not guarantee the destination is safe.")
+   - Show Online Reputation status honestly as: "Reputation Lookup: Unavailable (Not Configured — Local Heuristic Checks Only)". Never fabricate safety scores, Safe Browsing badges, or threat-intel results.
+   - Explain potential risk categories (phishing, credential theft, payment fraud, unwanted subscriptions, suspicious downloads, data collection) ONLY when supported by the actual observed signals. Never predict guaranteed outcomes or invent financial loss amounts.
+5. Two-Device Exhibition Workflow — Manual Phone-to-Laptop Hand-off (CRITICAL):
+   - Explicitly explain in the UI that opening DOCVEIL on two devices does NOT automatically sync data. Label this feature clearly as "Manual Device Hand-off (Not Live Sync)".
+   - On Phone (or any Sender device):
+     - After scanning a QR code, show a prominent "Send to Laptop (Transfer QR)" button.
+     - Build a compact, sanitized JSON payload containing ONLY minimal scan-result metadata (schema version "docveil-qr-v1", scannedAt timestamp, payloadType, truncated/sanitized content preview, parsed hostname if URL, heuristicStatus, triggeredSignals list — NO original camera image and NO unnecessary personal data).
+     - Render this payload locally as a scannable, high-contrast Transfer QR code using the qrcode package.
+     - Also provide two zero-camera fallbacks right below the Transfer QR: "Copy Transfer Code" (Base64/JSON text) and "Download Transfer JSON".
+   - On Laptop (Receiver device):
+     - Provide a clear "Import from Phone" panel with three working options:
+       1. Scan the phone's Transfer QR using the laptop webcam.
+       2. Paste the copied Transfer Code.
+       3. Upload the downloaded Transfer JSON file.
+     - Strictly validate the incoming payload (schema version, allowed fields, data types, length limits, safe string sanitization) before accepting it. Display a clear error for invalid, corrupted, or non-DOCVEIL payloads.
+     - Once validated, display the imported inspection result with badge "Imported via Manual Phone Hand-off" and add it to the Report Center.
+
+================================================================================
+6. MODULE 4 — DOCVEIL REPORT CENTER (Combined Findings, Verification & Reports)
+================================================================================
+
+Purpose:
+Unify findings, user actions, verification outcomes, and technical limitations from Document Shield, Metadata Shield, and QR Intelligence Inspector into a clear, privacy-safe, exportable session report.
+
+Required Capabilities:
+1. Session Record Aggregation:
+   - Collect all records generated during the current session from all three inspection modules (including validated phone hand-off imports).
+   - Provide summary KPI cards: Total Scans, Findings/Signals Detected, Items Protected, Verified Exports, and Items with Unresolved Limitations.
+   - Support filtering by module and clearly tag any records created in Demo Mode with a visible "DEMO DATA" badge so real and synthetic records are never confused.
+2. Transparent Record Details & Status Separation:
+   Each report entry must show: timestamp, source module (and whether imported via manual hand-off), file/source label, detected categories or risk signals, actions taken, verification outcome, and unresolved limitations.
+   Clearly separate statuses with distinct icon + text badges:
+   - Detected
+   - User Confirmed
+   - Protected
+   - Verified After Export
+   - Not Verified / Unavailable
+3. Privacy-Safe Masking by Default:
+   - Keep all sensitive text patterns and raw GPS coordinates masked by default in both the Report Center screen and exported files.
+   - Provide an explicit, unchecked-by-default toggle: "Include unmasked values in export (use only on trusted private devices)" with a clear privacy warning if checked.
+4. Reliable Multi-Format Export:
+   - Export JSON: Downloads a clean, valid .json report file containing report metadata, timestamps, masked findings, statuses, and disclaimers.
+   - Export CSV: Downloads a properly RFC-4180 escaped .csv file suitable for Excel/Google Sheets.
+   - Print / Save as PDF: Provide a "Print / Save as PDF" button that triggers window.print() paired with clean @media print styles (hiding navigation/buttons, preserving light readable layout, adding report title and print timestamp).
+5. Session Privacy & Clear Controls:
+   - Keep original uploaded images strictly in volatile memory (never persisted to localStorage or remote storage).
+   - Display a transparent "Session Storage Notice" explaining clearly that files remain in browser memory only and are discarded when cleared or when the tab closes.
+   - Provide a "Clear Session Data" button with an explicit confirmation modal that wipes all session records, revokes active Object URLs, and resets module workspace state.
+6. Optional Email Delivery (Honest Handling):
+   - Email delivery is optional and NOT required for the ₹0 build.
+   - Never ask for a Gmail password and never embed OAuth tokens or secrets in client-side code.
+   - Show a quiet, clearly labeled "Email Delivery: Not Configured (Optional)" note stating that downloadable JSON, CSV, and Print/PDF exports work locally without accounts or cloud setup.
+7. Helpful Empty State:
+   - When no scans have been recorded yet, display a clean empty state with quick launch buttons to Document Shield, Metadata Shield, and QR Inspector.
+
+================================================================================
+7. USER INTERFACE & VISUAL DESIGN SYSTEM (STRICT LIGHT THEME)
+================================================================================
+
+CRITICAL VISUAL RULE:
+The entire application MUST use a bright, clean, airy, light visual identity.
+DO NOT use dark mode, dark themes, dark page backgrounds, dark navbars, dark sidebars, or black/charcoal cards anywhere in the UI.
+
+Color Palette:
+- Main card & panel surfaces: Pure White (#FFFFFF)
+- Page background / soft canvas: Cloud Blue (#F2F8FF) and Very Pale Blue (#EAF4FF)
+- Semantic soft-tint backgrounds:
+  - Verified / Protected / Success tint: Soft Mint (#EAF8F0) with Teal/Emerald text & border (#0F766E / #A7F3D0)
+  - Info / Metadata / Active tint: Pale Aqua (#E8FAFA) with Sky/Teal accent (#0284C7 / #BAE6FD)
+  - Caution / Needs Review tint: Light Warm Yellow (#FFF8E5) with Amber text & border (#B45309 / #FDE68A)
+  - High Caution / Error tint: Soft Blush (#FFF1F0) with Restrained Coral accent (#DC2626 / #FECACA)
+- Primary buttons & active highlights: Bright Sky Blue (#0EA5E9, hover #0284C7) and Clean Teal (#0D9488, hover #0F766E) with crisp white button text.
+- Typography colors (for text contrast ONLY—never for backgrounds): Deep Slate (#0F172A) for headings, Slate (#334155) for body copy, Muted Slate (#64748B) for captions.
+
+Visual & Interaction Craft:
+- Subtle borders (#DCE8F5), soft diffused shadows, generous whitespace, consistent rounded corners (12px–16px).
+- Clean sans-serif typography (Inter / system sans-serif stack) with comfortable body size (15px–16px) and clear visual hierarchy. Avoid tiny text, neon glows, heavy gradients, or cluttered decorative illustrations.
+- Always pair status colors with clear icons and text labels—never communicate status by color alone.
+- Accessible WCAG AA contrast, visible keyboard focus rings, proper ARIA labels, and prefers-reduced-motion support.
+
+Screen Architecture & Navigation:
+- Coherent unified layout across the entire app (must look like one polished software product, not four unrelated pages).
+- Top persistent navigation bar (responsive mobile menu or clean bottom nav on small screens) containing:
+  - DOCVEIL brand mark & Home link
+  - Exactly the 4 module links: Document Shield, Metadata Shield, QR Inspector, Report Center (with live session record count badge)
+  - Online/Offline status indicator, Demo Mode quick toggle, and Help / Privacy Info modal button
+- Home Screen:
+  - Welcoming light hero card with DOCVEIL logo/title, tagline ("Scan. Discover. Protect. Verify."), plain-language 2-sentence overview, local-first privacy assurance pill, primary "Start a Scan" CTA, and a quick "Try Safe Synthetic Demo" button.
+  - Clean 2x2 grid of the 4 Module Cards, each showing icon, exact module title, concise purpose, and "Open Module" button.
+- Module Workspaces:
+  - Consistent compact step bar at the top of each workspace: Select -> Scan -> Review -> Protect -> Verify -> Report (highlighting relevant steps for each module).
+  - Clear two-column layout on laptop screens (input/preview on left, findings/actions on right) stacking smoothly into a single column with large touch targets (min 44x44px) on smartphones.
+  - Make the single most important next action visually obvious at every step.
+
+================================================================================
+8. SYNTHETIC DEMO MODE (FOR RELIABLE LIVE EXHIBITION DEMOS)
+================================================================================
+
+Because live exhibition visitors may not want to upload real personal documents, include a built-in, 100% client-side Synthetic Demo Mode:
+- Clearly badge ALL demo inputs and resulting report entries with an unmistakable "DEMO DATA" label.
+- Keep demo data strictly opt-in (triggered only when the user clicks "Load Demo Sample" inside a module or toggles Demo Helper). Never mix demo data silently into real scans.
+- Document Shield Demo Sample: Programmatically render a crisp, high-contrast synthetic mock document onto an HTML5 Canvas at runtime (using clearly fictional placeholder values such as "demo.student@example.test", a clearly fictional placeholder phone pattern, a clearly fictional PAN-format placeholder like "ABCDE0000F", and a clearly fictional 12-digit test sequence of repeated/sequential placeholder digits generated at runtime, topped with a bold "SYNTHETIC DEMO DOCUMENT — NOT REAL DATA" banner) and feed that Canvas PNG directly into the REAL Tesseract.js OCR pipeline so the exhibition demo runs genuine live OCR, real highlighting, real Canvas pixel redaction, and real verification re-scan!
+- Metadata Shield Demo Sample: Provide a built-in synthetic sample JPEG Blob (with safely embedded minimal synthetic EXIF tags if reliably constructible in-browser, OR clearly explain how to test with a real phone photo plus a downloadable sample test image without fabricating fake parser output—NEVER bypass exifr with hard-coded results).
+- QR Inspector Demo Samples: Generate real scannable QR code images locally via qrcode for four clearly labeled test cases: (1) Ordinary HTTPS URL, (2) Unencrypted HTTP URL, (3) Shortened URL with caution hint, and (4) Non-URL plain text—feeding them directly into the real jsqr decoder and heuristic engine.
+
+================================================================================
+9. TECHNICAL ARCHITECTURE & RELIABILITY STANDARDS
+================================================================================
+
+Recommended Modular File Structure:
+- src/types/docveil.ts — Shared interfaces for scan records, status enums, findings, metadata fields, QR heuristic results, and validated hand-off payloads.
+- src/context/SessionContext.tsx — In-memory session store for Report Center records, Demo Mode flag, and Clear Session cleanup logic.
+- src/utils/fileValidation.ts — MIME/size/image-decode checks and safe Object URL lifecycle helpers.
+- src/utils/patternDetection.ts — Regex matchers, bounding-box merging for multi-word patterns, cautious labels, and default masking functions.
+- src/utils/canvasRedaction.ts — Authoritative offscreen Canvas pixel redaction and PNG/JPEG blob export.
+- src/utils/metadataCleaner.ts — exifr wrapper, category status classifier (Found / Not present / Not readable / Not checked), and Canvas PNG re-encoder.
+- src/utils/qrAnalyzer.ts — Deterministic URL & payload heuristic engine, honest risk-category explanations, and Transfer QR schema builder/validator.
+- src/utils/reportExporter.ts — JSON and RFC-4180 CSV builders with default masking and opt-in unmasking.
+- src/utils/syntheticDemo.ts — Runtime Canvas synthetic document generator and sample QR generator.
+- src/components/common/ — Navbar, StepIndicator, StatusBadge, ConnectivityBadge, ModuleErrorBoundary, HelpPrivacyModal, ConfirmDialog.
+- src/pages/Home.tsx
+- src/modules/DocumentShield/DocumentShield.tsx
+- src/modules/MetadataShield/MetadataShield.tsx
+- src/modules/QrInspector/QrInspector.tsx
+- src/modules/ReportCenter/ReportCenter.tsx
+
+Engineering Guardrails:
+- Wrap each module in a React Error Boundary so an error in one module never crashes the rest of the application.
+- Clean up all URL.createObjectURL handles, active webcam MediaStreams, and Tesseract workers on reset/unmount.
+- Zero placeholder buttons, zero fake progress bars, zero hard-coded fake scan results.
+
+================================================================================
+10. TESTING, VERIFICATION & EXHIBITION READINESS CHECKLIST
+================================================================================
+
+Before declaring the build complete, run available build/preview checks, fix all TypeScript and runtime errors, and verify the following test matrix. If any test cannot be executed directly inside the AI Studio preview environment (such as physical mobile camera scanning or external EXIF GPS photos), explicitly report it as "Unverified in Preview" and provide a concise manual verification step. NEVER claim a test passed unless it was actually executed.
+
+A. Document Shield Tests:
+  1. Clear image with an email-like string -> detected as "Possible email", masked by default.
+  2. Image with an Indian mobile-number-like pattern -> detected as "Mobile-number pattern".
+  3. Image with a PAN-format-like pattern -> detected as "PAN-format pattern".
+  4. Image with a 12-digit numeric pattern -> detected as "12-digit number pattern".
+  5. Image with no supported patterns -> clean "No supported patterns detected" state.
+  6. Blurry or low-quality image -> honest partial/no-detection feedback plus manual redaction option.
+  7. Manual redaction box drawn by user -> works smoothly alongside or without OCR detections.
+  8. Exported redacted image -> redaction is permanently burned into raster pixels (verify original remains unchanged).
+  9. Re-scan verification -> runs OCR on exported image and displays explicit limitation disclaimer without claiming 100% removal.
+
+B. Metadata Shield Tests:
+  1. Photo with readable EXIF metadata -> displays only actually present fields.
+  2. Photo with GPS metadata (where available) -> displays location exposure clearly with plain-language risk.
+  3. Image with no EXIF metadata -> displays "Not present" honestly without fabricating fields.
+  4. Exported PNG -> re-inspected by exifr and verified clean for supported metadata fields.
+  5. Unsupported or malformed file -> clear, actionable error state.
+
+C. QR Intelligence Inspector Tests:
+  1. Ordinary HTTPS URL -> parsed cleanly; states "No Obvious Signal Detected" without claiming guaranteed safety.
+  2. HTTP URL -> flagged with unencrypted HTTP caution signal.
+  3. Shortened URL -> flagged as "Needs Review / Caution Signal" with clear explanation.
+  4. Malformed or non-URL QR content -> classified accurately without crashing.
+  5. Camera permission denied -> clear message + immediate QR image upload fallback.
+  6. Camera unavailable / insecure context -> clear explanation + upload fallback.
+  7. Image-upload fallback -> decodes QR image reliably via jsqr.
+  8. No auto-open -> decoded URL never opens automatically; requires explicit user action.
+  9. Two-device Transfer QR -> generated on sender, strictly validated and imported on receiver (plus copy code / JSON fallback).
+  10. No fake real-time synchronization status displayed anywhere.
+
+D. Report Center Tests:
+  1. Aggregates at least one record from each of the three inspection modules.
+  2. Sensitive values remain masked by default on screen and in exports.
+  3. JSON and CSV exports produce valid downloadable files; Print/PDF layout renders cleanly.
+  4. Empty report state renders clearly with navigation actions.
+  5. "Clear Session Data" confirms and removes all session records cleanly.
+
+E. General Quality Checks:
+  1. Desktop (laptop) and mobile phone responsive layouts inspected—no horizontal overflow, large touch targets on mobile.
+  2. Every visible button, link, modal, and download works.
+  3. Zero console-breaking runtime errors.
+  4. Entire core app works at ₹0 with no paid API keys or accounts required.
+  5. Online/offline indicator and privacy limitations are accurate and written in plain language.
+  6. Strict light/bright visual identity maintained across every single screen and modal.
+
+================================================================================
+11. REQUIRED BUILD EXECUTION & FINAL HANDOFF SUMMARY
+================================================================================
+
+Execute in this order:
+1. Inspect all requirements above thoroughly.
+2. Plan the compact modular architecture internally, then build the complete working application immediately.
+3. Build the shared bright/light design system, Home screen, navigation, and all 4 functional modules with real local processing.
+4. Wire up the Report Center, Synthetic Demo Mode, Manual Phone-to-Laptop Transfer QR bridge, and exports.
+5. Run build and preview checks, fix any compilation or runtime errors, and verify core end-to-end flows.
+6. Keep any unconfigured optional features clearly marked as unavailable/not configured—never replace them with fake simulations.
+
+At the end of your build response, output a concise handoff summary containing:
+1. Implementation Summary (files created, packages used, and verified working features).
+2. Unconfigured Optional Integrations (explicitly confirming they are disabled and do not block the core app).
+3. Test Verification Status (what was verified during build/preview vs. what requires manual testing, with brief step-by-step manual test instructions).
+4. Live School Exhibition Demo Guide (clear, practical 2-minute steps for demonstrating DOCVEIL on a laptop and a second smartphone, including the Manual Transfer QR hand-off and camera HTTPS/upload fallback tips).

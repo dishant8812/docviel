@@ -1,0 +1,6 @@
+{
+  "name": "DOCVEIL",
+  "description": "DOCVEIL — Intelligent Digital Privacy Protection System. Local-first browser inspection for documents, photo metadata, and QR codes.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
